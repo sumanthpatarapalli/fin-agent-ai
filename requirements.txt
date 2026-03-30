@@ -1,4 +1,4 @@
 crewai
-langchain_groq
-tavily-python
+crewai-tools
+streamlit
 python-dotenv

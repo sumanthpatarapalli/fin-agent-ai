@@ -1,97 +1,92 @@
 import os
-from dotenv import load_dotenv
 from crewai import Agent, Task, Crew, Process
 from crewai_tools import TavilySearchTool
 
-# ==============================
-# Load API Keys
-# ==============================
-load_dotenv()
+def run_fin_agent(company: str):
+    MODEL = "groq/llama-3.3-70b-versatile"
 
-if not os.getenv("GROQ_API_KEY"):
-    raise ValueError("❌ GROQ_API_KEY not found in .env")
+    search_tool = TavilySearchTool(
+        api_key=os.getenv("TAVILY_API_KEY")
+    )
 
-if not os.getenv("TAVILY_API_KEY"):
-    raise ValueError("❌ TAVILY_API_KEY not found in .env")
+    # Agent 1
+    researcher = Agent(
+        role="Market Research Analyst",
+        goal="Find latest financial and business news about {company}",
+        backstory="Expert in financial markets",
+        tools=[search_tool],
+        llm=MODEL,
+        verbose=False
+    )
 
-# ==============================
-# MODEL (stable for tool usage)
-# ==============================
-MODEL = "groq/llama-3.3-70b-versatile"
+    # Agent 2
+    writer = Agent(
+        role="Financial Consultant",
+        goal="Create structured investment report for {company}",
+        backstory="Professional advisor",
+        llm=MODEL,
+        verbose=False
+    )
 
-# ==============================
-# TOOL
-# ==============================
-search_tool = TavilySearchTool()
+    # Task 1
+    task1 = Task(
+        description="""
+Find top 3 latest news about {company}.
 
-# ==============================
-# AGENT 1: Researcher
-# ==============================
-researcher = Agent(
-    role="Market Research Analyst",
-    goal="Find latest fintech news about {company}",
-    backstory="Expert in fintech and financial analysis",
-    tools=[search_tool],
-    llm=MODEL,
-    verbose=True,
-    max_iter=3
-)
+Return only:
+- Bullet 1
+- Bullet 2
+- Bullet 3
+""",
+        expected_output="3 bullet points",
+        agent=researcher
+    )
 
-# ==============================
-# AGENT 2: Writer
-# ==============================
-writer = Agent(
-    role="Financial Consultant",
-    goal="Write professional investment summary",
-    backstory="Consultant who converts research into insights",
-    llm=MODEL,
-    verbose=True
-)
+    # Task 2 (STRICT FORMAT)
+    task2 = Task(
+        description="""
+You are a financial analysis assistant.
 
-# ==============================
-# TASKS
-# ==============================
-task1 = Task(
-    description="""
-    Search the internet using the Tavily tool and find the top 3 latest news about {company}.
-    You MUST use the search tool.
-    Then summarize into 3 bullet points with insights.
-    """,
-    expected_output="3 bullet points with latest fintech insights",
-    agent=researcher
-)
+Generate output in STRICT structured format:
 
-task2 = Task(
-    description="""
-    Based on the research, write a 2-paragraph professional investment memo.
-    Include a final recommendation (Buy/Hold/Sell).
-    """,
-    expected_output="Professional investment memo",
-    agent=writer
-)
+📊 COMPANY OVERVIEW (Blue Section)
+- 2-3 bullet points
 
-# ==============================
-# CREW
-# ==============================
-crew = Crew(
-    agents=[researcher, writer],
-    tasks=[task1, task2],
-    process=Process.sequential,
-    verbose=True
-)
+----------------------------
 
-# ==============================
-# RUN
-# ==============================
-if __name__ == "__main__":
-    try:
-        print("🚀 Starting Fin-Agent...\n")
+📰 LATEST NEWS (Yellow Section)
+- 3 bullet points
 
-        result = crew.kickoff(inputs={"company": "slice"})
+----------------------------
 
-        print("\n\n===== FINAL OUTPUT =====\n")
-        print(result)
+📈 GROWTH OPPORTUNITIES (Green Section)
+- 3 bullet points
 
-    except Exception as e:
-        print("\n❌ ERROR:")
-        print(e)
+----------------------------
+
+⚠️ RISKS (Red Section)
+- 3 bullet points
+
+----------------------------
+
+💡 FINAL RECOMMENDATION (Highlighted)
+- BUY / HOLD / SELL with reason
+
+RULES:
+- Use "-" for bullets
+- No paragraphs
+- Keep it clean and short
+""",
+        expected_output="Structured formatted output",
+        agent=writer
+    )
+
+    # Crew
+    crew = Crew(
+        agents=[researcher, writer],
+        tasks=[task1, task2],
+        process=Process.sequential
+    )
+
+    result = crew.kickoff(inputs={"company": company})
+    return str(result)

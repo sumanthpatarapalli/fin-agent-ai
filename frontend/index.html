@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fin-Agent AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+  margin: 0;
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg, #0f172a, #1e293b);
+  color: #fff;
+}
+
+.container {
+  padding: 30px;
+  max-width: 800px;
+  margin: auto;
+}
+
+.input-group {
+  display: flex;
+  gap: 10px;
+}
+
+input {
+  flex: 1;
+  padding: 12px;
+  border-radius: 8px;
+  border: none;
+}
+
+button {
+  padding: 12px;
+  border: none;
+  background: #22c55e;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.reset-btn {
+  background: #ef4444;
+  color: white;
+}
+
+.loader {
+  margin-top: 15px;
+}
+
+.spinner {
+  border: 4px solid #1f2937;
+  border-top: 4px solid #22c55e;
+  border-radius: 50%;
+  width: 25px;
+  height: 25px;
+  animation: spin 1s linear infinite;
+  margin: auto;
+}
+
+@keyframes spin {
+  100% { transform: rotate(360deg); }
+}
+
+.section {
+  background: #111827;
+  margin-top: 20px;
+  padding: 15px;
+  border-radius: 10px;
+  border-left: 5px solid #22c55e;
+  animation: fadeIn 0.4s ease-in;
+}
+
+@keyframes fadeIn {
+  from {opacity: 0; transform: translateY(10px);}
+  to {opacity: 1; transform: translateY(0);}
+}
+
+ul {
+  padding-left: 20px;
+}
+
+li {
+  margin-bottom: 6px;
+}
+
+#scrollTopBtn {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: none;
+  padding: 10px;
+  border-radius: 8px;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+  <h1>💰 Fin-Agent AI</h1>
+  <p>Smart AI Investment Analysis</p>
+
+  <div class="input-group">
+    <input id="company" placeholder="Enter company (e.g. Tesla)">
+    <button onclick="analyze()" id="btn">Analyze</button>
+    <button onclick="resetUI()" class="reset-btn">Reset</button>
+  </div>
+
+  <div class="loader" id="loading"></div>
+  <div id="output"></div>
+</div>
+
+<button id="scrollTopBtn" onclick="scrollToTop()">⬆ Search</button>
+
+<script>
+
+// Render Output
+function renderOutput(text) {
+    const container = document.getElementById("output");
+    container.innerHTML = "";
+
+    const sections = text.split("----------------------------");
+
+    sections.forEach(section => {
+        const lines = section.trim().split("\n");
+        if (!lines[0]) return;
+
+        const card = document.createElement("div");
+        card.className = "section";
+
+        const title = document.createElement("h3");
+        title.innerText = lines[0];
+
+        // Colors
+        if (lines[0].includes("OVERVIEW")) card.style.borderLeft = "5px solid #3b82f6";
+        if (lines[0].includes("NEWS")) card.style.borderLeft = "5px solid #eab308";
+        if (lines[0].includes("GROWTH")) card.style.borderLeft = "5px solid #22c55e";
+        if (lines[0].includes("RISKS")) card.style.borderLeft = "5px solid #ef4444";
+        if (lines[0].includes("RECOMMENDATION")) card.style.borderLeft = "5px solid #f97316";
+
+        const list = document.createElement("ul");
+
+        lines.slice(1).forEach(line => {
+            if (line.startsWith("-")) {
+                const li = document.createElement("li");
+                li.innerText = line.replace("-", "").trim();
+
+                if (line.includes("BUY")) li.style.color = "#22c55e";
+                if (line.includes("SELL")) li.style.color = "#ef4444";
+                if (line.includes("HOLD")) li.style.color = "#f97316";
+
+                list.appendChild(li);
+            }
+        });
+
+        card.appendChild(title);
+        card.appendChild(list);
+        container.appendChild(card);
+    });
+}
+
+
+// Analyze
+async function analyze() {
+    const input = document.getElementById("company");
+    const company = input.value.trim();
+    const loading = document.getElementById("loading");
+    const btn = document.getElementById("btn");
+
+    if (!company) {
+        alert("Enter company name");
+        return;
+    }
+
+    document.getElementById("output").innerHTML = "";
+    btn.disabled = true;
+
+    loading.innerHTML = `
+        <div class="spinner"></div>
+        <p>Analyzing ${company}...</p>
+    `;
+
+    try {
+        const res = await fetch("http://127.0.0.1:8000/analyze", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ company })
+        });
+
+        const data = await res.json();
+
+        loading.innerHTML = "";
+        btn.disabled = false;
+
+        renderOutput(data.result);
+
+        input.value = "";
+        input.focus();
+
+    } catch (err) {
+        loading.innerHTML = "";
+        btn.disabled = false;
+        document.getElementById("output").innerHTML = "❌ Error: " + err.message;
+    }
+}
+
+
+// Reset
+function resetUI() {
+    document.getElementById("output").innerHTML = "";
+    document.getElementById("loading").innerHTML = "";
+    document.getElementById("company").value = "";
+}
+
+
+// Scroll button
+function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+window.onscroll = function () {
+    const btn = document.getElementById("scrollTopBtn");
+    if (document.documentElement.scrollTop > 200) {
+        btn.style.display = "block";
+    } else {
+        btn.style.display = "none";
+    }
+};
+
+
+// Enter key
+document.getElementById("company").addEventListener("keypress", function(e) {
+    if (e.key === "Enter") analyze();
+});
+
+</script>
+
+</body>
+</html>
